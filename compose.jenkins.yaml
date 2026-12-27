@@ -1,0 +1,32 @@
+name: ea2-jenkins-lab
+
+services:
+  floci:
+    ports: !override
+      - "24566:4566"
+    environment:
+      FLOCI_DOCKER_NETWORK: ea2-jenkins-net
+      FLOCI_SERVICES_LAMBDA_CONTAINER_NAME_PREFIX: ea2-jenkins
+
+  terraform:
+    working_dir: ${JENKINS_TF_WORKDIR:-/workspace/terraform}
+    user: "1000:1000"
+    environment:
+      HOME: /tmp
+      TF_VAR_host_port: "24566"
+    volumes:
+      - jenkins-home:/workspace
+
+  frontend:
+    image: sise-equipos-frontend:jenkins
+    ports: !override
+      - "28088:8080"
+
+networks:
+  sise-network:
+    name: ea2-jenkins-net
+
+volumes:
+  jenkins-home:
+    external: true
+    name: sise-jenkins-home

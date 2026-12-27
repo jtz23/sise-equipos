@@ -15,7 +15,7 @@ output "stage" {
 }
 
 output "url_host" {
-  value = "http://localhost:14566/restapis/${aws_api_gateway_rest_api.equipos.id}/dev/_user_request_"
+  value = "http://localhost:${var.host_port}/restapis/${aws_api_gateway_rest_api.equipos.id}/dev/_user_request_"
 }
 
 output "url_docker" {
@@ -23,5 +23,5 @@ output "url_docker" {
 }
 
 output "url_kubernetes" {
-  value = "http://host.docker.internal:14566/restapis/${aws_api_gateway_rest_api.equipos.id}/dev/_user_request_"
+  value = "http://host.docker.internal:${var.host_port}/restapis/${aws_api_gateway_rest_api.equipos.id}/dev/_user_request_"
 }
