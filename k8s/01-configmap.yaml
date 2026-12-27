@@ -1,0 +1,8 @@
+﻿apiVersion: v1
+data:
+  API_BASE_URL: http://host.docker.internal:14566/restapis/99a844c0b9/dev/_user_request_
+  PORT: "8080"
+kind: ConfigMap
+metadata:
+  name: sise-frontend-config
+  namespace: ea2-sise
