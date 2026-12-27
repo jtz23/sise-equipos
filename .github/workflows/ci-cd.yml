@@ -1,0 +1,100 @@
+name: EA2 - SISE Equipos CI/CD
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Identificar revision Git
+        run: git rev-parse HEAD
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependencias
+        run: python -m pip install -r requirements.txt
+
+      - name: Pruebas unitarias
+        run: python -m unittest discover -s tests -v
+
+      - name: Generar paquete Lambda
+        run: |
+          python scripts/package_lambda.py
+          python -m zipfile -l dist/lambda.zip
+          sha256sum dist/lambda.zip
+
+      - name: Iniciar FLOCI
+        run: |
+          docker pull public.ecr.aws/lambda/python:3.12
+          docker compose up -d --wait floci
+          docker compose ps
+
+      - name: Terraform Init
+        run: docker compose run --rm terraform init -input=false
+
+      - name: Terraform Fmt y Validate
+        run: |
+          docker compose run --rm terraform fmt -check
+          docker compose run --rm terraform validate
+
+      - name: Terraform Plan
+        run: |
+          docker compose run --rm \
+            -e AWS_ACCESS_KEY_ID=test \
+            -e AWS_SECRET_ACCESS_KEY=test \
+            terraform plan -input=false -out=ea2.tfplan
+
+      - name: Terraform Apply
+        run: |
+          docker compose run --rm \
+            -e AWS_ACCESS_KEY_ID=test \
+            -e AWS_SECRET_ACCESS_KEY=test \
+            terraform apply -input=false ea2.tfplan
+
+      - name: Configurar URL del backend
+        run: |
+          docker compose run --rm terraform output
+          URL=$(docker compose run --rm -T terraform output -raw url_docker)
+          echo "API_BASE_URL=$URL" >> "$GITHUB_ENV"
+
+      - name: Construir imagen frontend
+        run: docker compose build frontend
+
+      - name: Desplegar frontend
+        run: |
+          docker compose up -d frontend
+          docker compose ps
+
+      - name: Esperar disponibilidad de API
+        run: |
+          for intento in {1..12}; do
+            if curl -fsS --max-time 30 http://localhost:18088/api/health; then
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
+
+      - name: Pruebas HTTP Smoke
+        run: python scripts/smoke.py
+
+      - name: Archivar paquete Lambda
+        uses: actions/upload-artifact@v4
+        with:
+          name: lambda-${{ github.sha }}
+          path: dist/lambda.zip
+          if-no-files-found: error
+          retention-days: 30  

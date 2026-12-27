@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.venv/
+.terraform/
+*.tfstate*
+*.tfplan
+*.tfvars
+.env
+.env.*
+dist/
+evidencias/
+!evidencias/README.md
+*.pem
+*.key
+*.log
